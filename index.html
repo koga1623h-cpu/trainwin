@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="TrainWin">
+<meta name="theme-color" content="#ffffff">
+<title>🏸 TrainWin</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{background:#f5f5f0;font-family:'Noto Sans JP',sans-serif;color:#1a1a1a;padding-bottom:80px;min-height:100vh;}
+button,input{font-family:'Noto Sans JP',sans-serif;}
+button{cursor:pointer;}
+input{outline:none;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script>
+const{useState}=React;
+const MATCH_DATE="2026-10-03";
+const DEFAULT_WEEK={
+  1:{label:"月",type:"下半身",color:"#f97316",rest:false,exercises:["ブルガリアンスクワット　各脚3×10回","ラテラルステップ　4×20秒","グルートブリッジ（片脚）　3×12回","股関節ストレッチ　各40秒"]},
+  2:{label:"火",type:"上半身",color:"#2563eb",rest:false,exercises:["プッシュアップ→パイク　4セット連続","スーパーマン→ロシアンツイスト　3セット","タオル素振り（スマッシュ）　3×15回","肩・胸ストレッチ　各30秒"]},
+  3:{label:"水",type:"全身",color:"#7c3aed",rest:false,exercises:["6点フットワーク　5×30秒","スクワット（爆発的）　4×12回","プランク　3×35秒","全身ストレッチ　3分"]},
+  4:{label:"木",type:"休養",color:"#6b7280",rest:true,exercises:["軽いストレッチのみ","股関節・肩を丁寧にほぐす"]},
+  5:{label:"金",type:"体幹・軽め",color:"#16a34a",rest:false,exercises:["バードドッグ→サイドプランク　3セット","片脚バランス（目閉じ）　各3×25秒","タオル素振り（全ショット）　3セット","イメージトレーニング　3分"]},
+  6:{label:"土",type:"クラブ",color:"#0891b2",rest:false,exercises:["練習前：動的ストレッチ　3分","練習後：静的ストレッチ　10分","振り返りメモ（上手くいったこと・課題）"]},
+  0:{label:"日",type:"休養",color:"#6b7280",rest:true,exercises:["完全休養","よく食べてよく寝る"]},
+};
+const LEVELS=[
+  {rank:1,name:"見習い",icon:"🥉",min:0,color:"#a16207"},
+  {rank:2,name:"練習生",icon:"🥈",min:5,color:"#6b7280"},
+  {rank:3,name:"中級者",icon:"🥇",min:15,color:"#f97316"},
+  {rank:4,name:"上級者候補",icon:"⚡",min:30,color:"#7c3aed"},
+  {rank:5,name:"上級者",icon:"🏆",min:50,color:"#eab308"},
+];
+const TOTAL_GOAL=50;
+const h=React.createElement;
+
+function todayStr(){return new Date().toISOString().slice(0,10);}
+function getDow(ds){return new Date(ds+"T12:00:00").getDay();}
+function daysLeft(){return Math.max(0,Math.ceil((new Date(MATCH_DATE)-new Date())/86400000));}
+function ld(k,d){try{return JSON.parse(localStorage.getItem(k))||d;}catch{return d;}}
+function sv(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}}
+function getLevel(n){let l=LEVELS[0];for(const x of LEVELS){if(n>=x.min)l=x;}return l;}
+function getNext(n){return LEVELS.find(l=>l.min>n)||null;}
+
+function Coach({done}){
+  const[msg,setMsg]=useState("");
+  const[loading,setLoading]=useState(false);
+  const days=daysLeft();
+  const ask=async()=>{
+    setLoading(true);
+    const hour=new Date().getHours();
+    const time=hour<12?"朝":hour<18?"昼":"夜";
+    const status=done?"今日のトレーニングを完了した":"まだトレーニングをやっていない";
+    try{
+      const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,
+          messages:[{role:"user",content:"あなたはバドミントン専門コーチです。選手：41歳・中級者・試合まで"+days+"日・"+time+"\n状況："+status+"\n2〜3文・力強い口調・試合への緊張感あり・絵文字1〜2個・80文字以内で励ましてください。"}]})});
+      const d=await res.json();setMsg(d.content?.[0]?.text||"");
+    }catch{setMsg(done?"よくやった！その積み重ねが試合で出る。":"試合まで"+days+"日。今すぐやれ。");}
+    setLoading(false);
+  };
+  return h("div",{style:{marginBottom:16}},
+    msg&&h("div",{style:{background:"#fffbf0",border:"1px solid #fde68a",borderRadius:12,padding:"12px 14px",marginBottom:10,fontSize:14,lineHeight:1.7}},"🏅 "+msg),
+    h("button",{onClick:ask,disabled:loading,style:{width:"100%",padding:11,borderRadius:10,border:"1px solid #e0e0e0",background:"#fff",fontWeight:700,fontSize:13,opacity:loading?.6:1}},
+      loading?"コーチが考えています...":msg?"🔄 もう一度聞く":"🏅 コーチに話しかける"));
+}
+
+function ExEditor({exercises,onChange,color}){
+  const[ei,setEi]=useState(null);
+  const[ev,setEv]=useState("");
+  const[adding,setAdding]=useState(false);
+  const[nv,setNv]=useState("");
+  const save=i=>{const n=[...exercises];n[i]=ev.trim()||exercises[i];onChange(n);setEi(null);};
+  const add=()=>{if(nv.trim()){onChange([...exercises,nv.trim()]);setNv("");setAdding(false);}};
+  return h("div",null,
+    exercises.map((ex,i)=>h("div",{key:i,style:{display:"flex",gap:8,marginBottom:6}},
+      ei===i
+        ?[h("input",{key:"i",value:ev,onChange:e=>setEv(e.target.value),onKeyDown:e=>{if(e.key==="Enter")save(i);},style:{flex:1,padding:"7px 10px",borderRadius:8,border:"1px solid "+color,fontSize:13},autoFocus:true}),
+          h("button",{key:"ok",onClick:()=>save(i),style:{padding:"6px 10px",borderRadius:8,border:"none",background:color,color:"#fff",fontWeight:700}},"✓"),
+          h("button",{key:"x",onClick:()=>setEi(null),style:{padding:"6px 8px",borderRadius:8,border:"1px solid #e0e0e0",background:"#fff"}},"✕")]
+        :[h("div",{key:"t",style:{flex:1,padding:"8px 10px",background:"#f5f5f0",borderRadius:8,fontSize:13}},ex),
+          h("button",{key:"e",onClick:()=>{setEi(i);setEv(ex);},style:{padding:"6px 8px",borderRadius:8,border:"1px solid #e0e0e0",background:"#fff",fontSize:13}},"✏️"),
+          h("button",{key:"d",onClick:()=>onChange(exercises.filter((_,j)=>j!==i)),style:{padding:"6px 8px",borderRadius:8,border:"1px solid #fecaca",background:"#fff",color:"#ef4444",fontSize:13}},"✕")])),
+    adding
+      ?h("div",{style:{display:"flex",gap:8,marginTop:4}},
+          h("input",{value:nv,onChange:e=>setNv(e.target.value),placeholder:"種目を入力...",onKeyDown:e=>{if(e.key==="Enter")add();},style:{flex:1,padding:"7px 10px",borderRadius:8,border:"1px solid "+color,fontSize:13},autoFocus:true}),
+          h("button",{onClick:add,style:{padding:"6px 12px",borderRadius:8,border:"none",background:color,color:"#fff",fontWeight:700}},"追加"),
+          h("button",{onClick:()=>{setAdding(false);setNv("");},style:{padding:"6px 8px",borderRadius:8,border:"1px solid #e0e0e0",background:"#fff"}},"✕"))
+      :h("button",{onClick:()=>setAdding(true),style:{width:"100%",marginTop:4,padding:"7px 0",borderRadius:8,border:"1.5px dashed "+color+"66",background:"transparent",color,fontSize:12,fontWeight:600}},"＋ 種目を追加"));
+}
+
+function DayCard({dow,dayData,done,onToggle,onEdit,onMeta}){
+  const[editing,setEditing]=useState(false);
+  const[editType,setEditType]=useState(false);
+  const[tv,setTv]=useState(dayData.type);
+  const col=dayData.color,isRest=dayData.rest;
+  const COLORS=["#f97316","#2563eb","#7c3aed","#16a34a","#0891b2","#db2777","#6b7280"];
+  return h("div",{style:{background:"#fff",borderRadius:14,border:"1px solid #e8e8e2",overflow:"hidden",marginBottom:12}},
+    h("div",{style:{background:isRest?"#f9f9f7":col+"12",borderBottom:"1px solid #e8e8e2",padding:"12px 14px"}},
+      h("div",{style:{display:"flex",alignItems:"center",gap:10,marginBottom:editing?10:0}},
+        h("div",{style:{background:col,color:"#fff",borderRadius:20,padding:"3px 12px",fontSize:12,fontWeight:800}},dayData.label),
+        editType
+          ?h("input",{value:tv,onChange:e=>setTv(e.target.value),onKeyDown:e=>{if(e.key==="Enter"){onMeta(dow,{type:tv});setEditType(false);}},style:{flex:1,padding:"4px 8px",borderRadius:8,border:"1px solid #e0e0e0",fontSize:13,fontWeight:700},autoFocus:true})
+          :h("div",{onClick:()=>{setEditType(true);setTv(dayData.type);},style:{fontSize:13,fontWeight:700,flex:1,cursor:"pointer"}},dayData.type," ",h("span",{style:{fontSize:10,color:"#bbb"}},"タップで編集")),
+        h("button",{onClick:()=>{setEditing(p=>!p);setEditType(false);},style:{padding:"3px 8px",borderRadius:8,border:"1px solid #e0e0e0",background:"#fff",fontSize:11,color:"#666"}},editing?"完了":"✏️ 編集")),
+      editing&&h("div",null,
+        h("div",{style:{display:"flex",gap:6,marginBottom:8}},
+          COLORS.map(c=>h("button",{key:c,onClick:()=>onMeta(dow,{color:c}),style:{width:24,height:24,borderRadius:"50%",background:c,border:col===c?"3px solid #1a1a1a":"2px solid transparent"}}))),
+        h("button",{onClick:()=>onMeta(dow,{rest:!isRest}),style:{padding:"4px 12px",borderRadius:20,border:"1px solid #e0e0e0",background:isRest?"#1a1a1a":"#fff",color:isRest?"#fff":"#666",fontSize:11,fontWeight:700}},
+          isRest?"🛌 休養日（タップで解除）":"休養日に設定"))),
+    h("div",{style:{padding:"12px 14px"}},
+      editing
+        ?h(ExEditor,{exercises:dayData.exercises,color:col,onChange:exs=>onEdit(dow,exs)})
+        :h("ul",{style:{listStyle:"none",margin:0,padding:0}},
+            dayData.exercises.map((ex,i)=>h("li",{key:i,style:{fontSize:13,color:"#333",padding:"4px 0",borderBottom:i<dayData.exercises.length-1?"1px solid #f0f0eb":"none",display:"flex",gap:8}},
+              h("span",{style:{color:col,fontWeight:700}},"·")," ",ex))),
+      !isRest&&!editing&&h("button",{onClick:onToggle,style:{width:"100%",marginTop:12,padding:11,borderRadius:10,border:done?"1px solid #bbf7d0":"none",background:done?"#f0fdf4":col,color:done?"#16a34a":"#fff",fontWeight:800,fontSize:13}},done?"✅ 完了済み":"完了！")));
+}
+
+function GrowthTab({done,week}){
+  const totalDone=Object.keys(done).filter(ds=>done[ds]&&!week[getDow(ds)]?.rest).length;
+  const lv=getLevel(totalDone),next=getNext(totalDone);
+  const pctNext=next?Math.round((totalDone-lv.min)/(next.min-lv.min)*100):100;
+  const pctTotal=Math.min(100,Math.round(totalDone/TOTAL_GOAL*100));
+  let streak=0;
+  for(let i=0;i<365;i++){
+    const d=new Date();d.setDate(d.getDate()-i);
+    const ds=d.toISOString().slice(0,10),dow=getDow(ds);
+    if(!week[dow]?.rest&&done[ds])streak++;else if(i>0)break;
+    if(i===0&&!done[ds]&&!week[dow]?.rest)break;
+  }
+  const cells=[];
+  for(let w=3;w>=0;w--)for(let d=6;d>=0;d--){
+    const dt=new Date();dt.setDate(dt.getDate()-(w*7+d));
+    const ds=dt.toISOString().slice(0,10),dow=getDow(ds);
+    cells.push({isT:!week[dow]?.rest,isDone:!!done[ds],col:week[dow]?.color||"#16a34a"});
+  }
+  return h("div",null,
+    h("div",{style:{background:"#fff",borderRadius:14,padding:"18px 16px",marginBottom:12,border:"1px solid #e8e8e2"}},
+      h("div",{style:{fontSize:11,fontWeight:700,color:"#999",marginBottom:10}},"現在のレベル"),
+      h("div",{style:{display:"flex",alignItems:"center",gap:14,marginBottom:14}},
+        h("div",{style:{fontSize:48,lineHeight:1}},lv.icon),
+        h("div",null,h("div",{style:{fontSize:22,fontWeight:900,color:lv.color}},lv.name),h("div",{style:{fontSize:12,color:"#999",marginTop:2}},"累計 "+totalDone+" 日トレーニング"))),
+      next
+        ?[h("div",{key:"l",style:{display:"flex",justifyContent:"space-between",fontSize:11,color:"#999",marginBottom:6}},h("span",null,"次のレベル："+next.icon+" "+next.name),h("span",null,"あと "+(next.min-totalDone)+" 日")),
+          h("div",{key:"b",style:{height:10,background:"#f0f0eb",borderRadius:5,overflow:"hidden"}},h("div",{style:{height:"100%",width:pctNext+"%",background:lv.color,borderRadius:5}}))]
+        :h("div",{style:{fontSize:13,fontWeight:700,color:"#eab308"}},"🏆 最高レベル到達！")),
+    h("div",{style:{background:"#fff",borderRadius:14,padding:"16px",marginBottom:12,border:"1px solid #e8e8e2"}},
+      h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"baseline",marginBottom:8}},
+        h("div",{style:{fontSize:13,fontWeight:800}},"⚡ 上級者まで"),h("div",{style:{fontSize:20,fontWeight:900}},pctTotal+"%")),
+      h("div",{style:{height:14,background:"#f0f0eb",borderRadius:7,overflow:"hidden",marginBottom:10,position:"relative"}},
+        h("div",{style:{height:"100%",width:pctTotal+"%",background:"linear-gradient(90deg,#f97316,#eab308)",borderRadius:7}}),
+        LEVELS.slice(1).map(l=>h("div",{key:l.rank,style:{position:"absolute",top:0,bottom:0,left:(l.min/TOTAL_GOAL*100)+"%",width:2,background:"#fff",opacity:.5}}))),
+      h("div",{style:{display:"flex",justifyContent:"space-between"}},
+        LEVELS.map(l=>h("div",{key:l.rank,style:{textAlign:"center",opacity:totalDone>=l.min?1:.3}},h("div",{style:{fontSize:16}},l.icon),h("div",{style:{fontSize:8,color:"#999",marginTop:1}},l.name))))),
+    streak>0&&h("div",{style:{background:"#fff",borderRadius:14,padding:"14px 16px",marginBottom:12,border:"1px solid #e8e8e2",display:"flex",alignItems:"center",gap:14}},
+      h("div",{style:{fontSize:36}},"🔥"),
+      h("div",null,h("div",{style:{fontSize:24,fontWeight:900,color:"#f97316",lineHeight:1}},streak+"日連続"),h("div",{style:{fontSize:11,color:"#999",marginTop:3}},"継続は力なり。この調子で！"))),
+    h("div",{style:{background:"#fff",borderRadius:14,padding:"14px 16px",border:"1px solid #e8e8e2"}},
+      h("div",{style:{fontSize:12,fontWeight:800,marginBottom:10}},"📅 直近4週間の記録"),
+      h("div",{style:{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4,marginBottom:6}},
+        ["月","火","水","木","金","土","日"].map((d,i)=>h("div",{key:i,style:{textAlign:"center",fontSize:9,color:"#bbb",fontWeight:700}},d))),
+      h("div",{style:{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4}},
+        cells.map((cell,i)=>h("div",{key:i,style:{aspectRatio:"1",borderRadius:5,background:cell.isDone?cell.col:cell.isT?"#f0f0eb":"#fafafa",border:"1px solid "+(cell.isDone?cell.col:"#f0f0eb"),opacity:cell.isDone?1:cell.isT?.5:.2}})))));
+}
+
+function App(){
+  const[tab,setTab]=useState(0);
+  const[week,setWeek]=useState(()=>ld("tw_week",DEFAULT_WEEK));
+  const[done,setDone]=useState(()=>ld("tw_done",{}));
+  const[calY,setCalY]=useState(new Date().getFullYear());
+  const[calM,setCalM]=useState(new Date().getMonth());
+  const[selDs,setSelDs]=useState(null);
+  const t=todayStr(),tDow=getDow(t),tData=week[tDow],isDoneToday=!!done[t],days=daysLeft();
+  let streak=0;
+  for(let i=0;i<365;i++){
+    const d=new Date();d.setDate(d.getDate()-i);
+    const ds=d.toISOString().slice(0,10),dow=getDow(ds);
+    if(!week[dow]?.rest&&done[ds])streak++;else if(i>0)break;
+    if(i===0&&!done[ds]&&!week[dow]?.rest)break;
+  }
+  const toggleDone=ds=>{const n={...done};n[ds]?delete n[ds]:(n[ds]=true);setDone(n);sv("tw_done",n);};
+  const editDay=(dow,exs)=>{const n={...week,[dow]:{...week[dow],exercises:exs}};setWeek(n);sv("tw_week",n);};
+  const editMeta=(dow,meta)=>{const n={...week,[dow]:{...week[dow],...meta}};setWeek(n);sv("tw_week",n);};
+  const first=new Date(calY,calM,1).getDay(),daysInM=new Date(calY,calM+1,0).getDate();
+  const dsOf=d=>`${calY}-${String(calM+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+  const TABS=["今日","週メニュー","カレンダー","成長"];
+  return h("div",{style:{background:"#f5f5f0",minHeight:"100vh",paddingBottom:72}},
+    h("div",{style:{background:"#fff",borderBottom:"1px solid #e8e8e2",padding:"14px 16px 12px",position:"sticky",top:0,zIndex:20}},
+      h("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center"}},
+        h("div",{style:{fontSize:18,fontWeight:900}},"🏸 TrainWin"),
+        h("div",{style:{background:days<=14?"#fef2f2":"#f5f5f0",color:days<=14?"#ef4444":"#666",border:"1px solid "+(days<=14?"#fecaca":"#e0e0e0"),borderRadius:20,padding:"4px 12px",fontSize:12,fontWeight:800}},"🏆 あと "+days+" 日")),
+      streak>0&&h("div",{style:{fontSize:11,color:"#f97316",marginTop:3,fontWeight:700}},"🔥 "+streak+"日連続継続中！")),
+    h("div",{style:{background:"#fff",borderBottom:"1px solid #e8e8e2",display:"flex",position:"sticky",top:56,zIndex:19}},
+      TABS.map((l,i)=>h("button",{key:i,onClick:()=>setTab(i),style:{flex:1,padding:"11px 0",border:"none",background:"transparent",fontSize:13,fontWeight:tab===i?800:500,color:tab===i?"#1a1a1a":"#999",borderBottom:tab===i?"2.5px solid #1a1a1a":"2.5px solid transparent"}},l))),
+    h("div",{style:{padding:"16px 14px"}},
+      tab===0&&h(React.Fragment,null,
+        h("div",{style:{background:"#fff",borderRadius:14,padding:"16px 18px",marginBottom:14,border:"1px solid #e8e8e2"}},
+          h("div",{style:{fontSize:11,fontWeight:700,color:"#999",marginBottom:4}},"試合まで"),
+          h("div",{style:{fontSize:48,fontWeight:900,color:days<=14?"#ef4444":"#1a1a1a",lineHeight:1}},days,h("span",{style:{fontSize:16,color:"#999",marginLeft:4}},"日")),
+          h("div",{style:{height:4,background:"#f0f0eb",borderRadius:2,overflow:"hidden",marginTop:10}},
+            h("div",{style:{height:"100%",width:Math.min(100,Math.round((191-days)/191*100))+"%",background:"#1a1a1a",borderRadius:2}})),
+          h("div",{style:{fontSize:11,color:"#bbb",marginTop:4}},"2026年10月3日 vs 上級者")),
+        h(Coach,{done:isDoneToday}),
+        h("div",{style:{fontSize:11,fontWeight:700,color:"#999",marginBottom:10}},"TODAY"),
+        tData.rest
+          ?h("div",{style:{background:"#fff",borderRadius:14,padding:24,textAlign:"center",border:"1px solid #e8e8e2"}},
+              h("div",{style:{fontSize:32,marginBottom:8}},"🛌"),
+              h("div",{style:{fontSize:16,fontWeight:800,marginBottom:6}},"今日は休養日"),
+              h("div",{style:{fontSize:13,color:"#666",lineHeight:1.7}},"筋肉は休んでいる間に成長する。よく食べてよく寝ること。"))
+          :h("div",{style:{background:"#fff",borderRadius:14,border:"1px solid #e8e8e2",overflow:"hidden"}},
+              h("div",{style:{background:tData.color+"12",borderBottom:"1px solid #e8e8e2",padding:"12px 16px",display:"flex",alignItems:"center",gap:8}},
+                h("div",{style:{background:tData.color,color:"#fff",borderRadius:20,padding:"3px 12px",fontSize:12,fontWeight:800}},tData.label+"曜日"),
+                h("div",{style:{fontSize:14,fontWeight:800}},tData.type)),
+              h("div",{style:{padding:"12px 14px"}},
+                h("ul",{style:{listStyle:"none",margin:0,padding:0,marginBottom:12}},
+                  tData.exercises.map((ex,i)=>h("li",{key:i,style:{fontSize:13,padding:"5px 0",borderBottom:i<tData.exercises.length-1?"1px solid #f0f0eb":"none",display:"flex",gap:8}},
+                    h("span",{style:{color:tData.color,fontWeight:700}},"·")," ",ex))),
+                h("button",{onClick:()=>toggleDone(t),style:{width:"100%",padding:13,borderRadius:12,border:isDoneToday?"1px solid #bbf7d0":"none",background:isDoneToday?"#f0fdf4":tData.color,color:isDoneToday?"#16a34a":"#fff",fontWeight:900,fontSize:14,boxShadow:isDoneToday?"none":"0 4px 16px "+tData.color+"44"}},isDoneToday?"✅ 完了済み（タップで取消）":"💪 完了！")))),
+      tab===1&&h(React.Fragment,null,
+        [1,2,3,4,5,6,0].map(dow=>h(DayCard,{key:dow,dow,dayData:week[dow],done:!!done[t],onToggle:()=>toggleDone(t),onEdit:editDay,onMeta:editMeta}))),
+      tab===2&&h(React.Fragment,null,
+        h("div",{style:{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}},
+          h("button",{onClick:()=>{let m=calM-1,y=calY;if(m<0){m=11;y--;}setCalM(m);setCalY(y);},style:{background:"#fff",border:"1px solid #e0e0e0",borderRadius:8,padding:"7px 14px",fontSize:16}},"‹"),
+          h("div",{style:{fontSize:15,fontWeight:800}},calY+"年 "+(calM+1)+"月"),
+          h("button",{onClick:()=>{let m=calM+1,y=calY;if(m>11){m=0;y++;}setCalM(m);setCalY(y);},style:{background:"#fff",border:"1px solid #e0e0e0",borderRadius:8,padding:"7px 14px",fontSize:16}},"›")),
+        h("div",{style:{display:"grid",gridTemplateColumns:"repeat(7,1fr)",marginBottom:4}},
+          ["日","月","火","水","木","金","土"].map((d,i)=>h("div",{key:i,style:{textAlign:"center",fontSize:10,fontWeight:700,color:i===0?"#ef4444":i===6?"#2563eb":"#999",padding:"3px 0"}},d))),
+        h("div",{style:{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:3}},
+          [...Array(first).fill(null).map((_,i)=>h("div",{key:"e"+i})),
+          ...Array.from({length:daysInM},(_,i)=>{
+            const d=i+1,ds=dsOf(d),dow=getDow(ds),dd=week[dow];
+            const isT=ds===t,isDn=!!done[ds],isM=ds===MATCH_DATE,col=dd?.color||"#999";
+            let bg="transparent",tc="#aaa",bdr="1.5px solid transparent",fw=400;
+            if(isM){bg="#ef4444";tc="#fff";fw=900;}
+            else if(isT){bg="#1a1a1a";tc="#fff";fw=900;}
+            else if(isDn){bg=col+"22";tc=col;bdr="1.5px solid "+col+"44";}
+            else if(dd&&!dd.rest){tc=col;}
+            return h("button",{key:d,onClick:()=>setSelDs(ds===selDs?null:ds),style:{aspectRatio:"1",borderRadius:8,border:bdr,background:bg,color:tc,fontSize:12,fontWeight:fw,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:1,padding:0}},
+              h("span",null,d),isDn&&h("span",{style:{fontSize:7}},"✓"),isM&&!isDn&&h("span",{style:{fontSize:7}},"🏆"));})]
+        ),
+        selDs&&h("div",{style:{background:"#fff",borderRadius:12,padding:16,marginTop:16,border:"1px solid #e8e8e2"}},
+          h("div",{style:{fontSize:13,fontWeight:800,marginBottom:10}},new Date(selDs+"T12:00:00").toLocaleDateString("ja-JP",{month:"long",day:"numeric",weekday:"short"}),selDs===MATCH_DATE&&" 🏆 試合当日！"),
+          selDs===MATCH_DATE
+            ?h("div",{style:{fontSize:13,color:"#ef4444",fontWeight:700}},"この日に向けて全てのトレーニングがある。全力で戦え！")
+            :(()=>{
+                const dow=getDow(selDs),d=week[dow],isDn=!!done[selDs];
+                if(d?.rest)return h("div",{style:{color:"#999",fontSize:13}},"🛌 休養日");
+                return h(React.Fragment,null,
+                  h("div",{style:{fontSize:12,color:d?.color,fontWeight:700,marginBottom:8}},d?.type),
+                  h("ul",{style:{listStyle:"none",margin:0,padding:0,marginBottom:12}},d?.exercises.map((ex,i)=>h("li",{key:i,style:{fontSize:12,color:"#444",padding:"3px 0"}},"· "+ex))),
+                  h("button",{onClick:()=>toggleDone(selDs),style:{width:"100%",padding:10,borderRadius:10,border:isDn?"1px solid #bbf7d0":"none",background:isDn?"#f0fdf4":d?.color,color:isDn?"#16a34a":"#fff",fontWeight:800,fontSize:13}},isDn?"✅ 完了済み（タップで取消）":"完了！"));
+              })())),
+      tab===3&&h(GrowthTab,{done,week})));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script>
+</body>
+</html>
